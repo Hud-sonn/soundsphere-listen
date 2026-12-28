@@ -48,16 +48,15 @@ type Suggestion struct {
 
 // Server is the main WebSocket server
 type Server struct {
-	rooms      map[string]*Room
-	sessions   map[string]*Session // sessionToken -> Session
-	clients    map[*Client]bool
-	userAgents map[string]int // user agent -> count
-	upgrader   websocket.Upgrader
-	mu         sync.RWMutex
-	rngMu      sync.Mutex
-	logger     *zap.Logger
-	rng        *mathrand.Rand
-	startTime  time.Time // Track when server started for room retention logic
+	rooms     map[string]*Room
+	sessions  map[string]*Session // sessionToken -> Session
+	clients   map[*Client]bool
+	upgrader  websocket.Upgrader
+	mu        sync.RWMutex
+	rngMu     sync.Mutex
+	logger    *zap.Logger
+	rng       *mathrand.Rand
+	startTime time.Time // Track when server started for room retention logic
 }
 
 const (
@@ -69,6 +68,8 @@ const (
 	EmptyRoomCleanupTimeout = 5 * time.Minute
 	// How often to check for empty rooms
 	EmptyRoomCleanupInterval = 30 * time.Second
+	// How often to save rooms to disk while running
+	StateSaveInterval = 2 * time.Minute
 	// Minimum time to keep empty rooms after server restart (for reconnection)
 	MinRoomRetentionAfterRestart = 2 * time.Minute
 	// Security limits
@@ -100,10 +101,9 @@ const (
 
 func NewServer(logger *zap.Logger) *Server {
 	s := &Server{
-		rooms:      make(map[string]*Room),
-		sessions:   make(map[string]*Session),
-		clients:    make(map[*Client]bool),
-		userAgents: make(map[string]int),
+		rooms:    make(map[string]*Room),
+		sessions: make(map[string]*Session),
+		clients:  make(map[*Client]bool),
 		upgrader: websocket.Upgrader{
 			CheckOrigin: func(r *http.Request) bool {
 				return true
@@ -168,14 +168,6 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.logger.Warn("WebSocket upgrade error", zap.Error(err))
 		return
-	}
-
-	// Track user agent
-	ua := r.UserAgent()
-	if ua != "" {
-		s.mu.Lock()
-		s.userAgents[ua]++
-		s.mu.Unlock()
 	}
 
 	// Use Protobuf codec with compression enabled

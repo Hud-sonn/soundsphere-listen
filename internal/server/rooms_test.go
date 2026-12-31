@@ -534,3 +534,20 @@ func TestHostTransferReplaysPendingSuggestions(t *testing.T) {
 		t.Fatalf("unexpected replay payload: %#v", &replay)
 	}
 }
+
+func TestVoteSkipReachesEveryone(t *testing.T) {
+	server, room, host, guest := roomTestFixture()
+	room.State.CurrentTrack = &TrackInfo{ID: "track-1", Title: "Song", Artist: "Artist", Duration: 1000}
+
+	server.handleVoteSkip(guest, encodeTestPayload(t, MsgTypeVoteSkip, &VoteSkipPayload{TrackID: "track-1"}))
+
+	for _, client := range []*Client{host, guest} {
+		var votes pb.SkipVotesPayload
+		if got := receiveTestMessage(t, client, &votes); got != MsgTypeSkipVotes {
+			t.Fatalf("message type = %q, want %q", got, MsgTypeSkipVotes)
+		}
+		if votes.TrackId != "track-1" || len(votes.VoterIds) != 1 || votes.VoterIds[0] != "guest" || votes.Threshold != 1 {
+			t.Fatalf("unexpected votes: %v", &votes)
+		}
+	}
+}

@@ -381,6 +381,8 @@ func toProtoMessage(payload interface{}) (proto.Message, error) {
 		return pbPayload, nil
 	case SuggestionRejectedPayload:
 		return &pb.SuggestionRejectedPayload{SuggestionId: p.SuggestionID, Reason: p.Reason}, nil
+	case SkipVotesPayload:
+		return &pb.SkipVotesPayload{TrackId: p.TrackID, VoterIds: p.VoterIDs, Threshold: int32(p.Threshold)}, nil
 	case PlaybackActionPayload:
 		pbPayload := &pb.PlaybackActionPayload{
 			Action:               p.Action,
@@ -666,6 +668,12 @@ func decodePayload(payloadBytes []byte, msgType string, target interface{}) erro
 		p, ok := payload.(*SuggestTrackPayload)
 		if !ok {
 			return fmt.Errorf("payload type mismatch: expected SuggestTrackPayload, got %T", payload)
+		}
+		*t = *p
+	case *VoteSkipPayload:
+		p, ok := payload.(*VoteSkipPayload)
+		if !ok {
+			return fmt.Errorf("payload type mismatch: expected VoteSkipPayload, got %T", payload)
 		}
 		*t = *p
 	case *ApproveSuggestionPayload:
